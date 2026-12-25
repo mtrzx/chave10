@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<meta name="theme-color" content="#eceef1" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#13161a" media="(prefers-color-scheme:dark)">
+<title>Chave 10</title>
+<link rel="stylesheet" href="style.css?v=20">
+</head>
+<body>
+<main id="tela"></main>
+<nav id="abas" aria-label="Principal">
+  <button data-aba="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><i></i>Início</button>
+  <button data-aba="historico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>Histórico</button>
+  <button data-aba="plano"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.5 1.5L8 5M4 13l1.5 1.5L8 11.500M12 7h8M12 13.500h8M12 19.500h8M5 19.500h1.500"/></svg>Plano</button>
+  <button data-aba="carro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-3.500L6 7.500A2 2 0 0 1 8 6h8a2 2 0 0 1 2 1.500l2 5V16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4.500 12h15M6 17v2M18 17v2M7.500 14.500h.01M16.500 14.500h.01"/></svg>Carro</button>
+</nav>
+<dialog id="folha"></dialog>
+<dialog id="confirma"></dialog>
+<div id="aviso" role="status"></div>
+<script src="config.js?v=20"></script>
+<script src="nativo.js?v=20"></script>
+<script src="drive.js?v=20"></script>
+<script src="app.js?v=20"></script>
+</body>
+</html>
