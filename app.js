@@ -253,12 +253,12 @@ const camposCarro = c => `<div class="grupo">${campo('nome', 'Modelo', `required
   <h2 id="rot-tipo">Tipo do carro</h2><div class="grupo" role="radiogroup" aria-labelledby="rot-tipo">${TIPOS.map(([id, n]) => `<label class="lin"><input class="marca" type="radio" name="tipo" value="${id}" ${c?.tipo === id ? 'checked' : ''}><span class="corpo">${n}</span>${CHECK}</label>`).join('')}</div>`;
 
 function desenhar() {
-  // Não redesenha o cadastro inicial enquanto a pessoa digita.
+  // Não redesenha o cadastro inicial enquanto a pessoa digita, só a conta embaixo dele.
   const cadastro = $('#tela [data-form=carro]');
-  if (cadastro && !dados.carro && !precisaLogin()) return;
+  if (cadastro && !dados.carro && !precisaLogin()) { $('#conta').innerHTML = secaoDrive(); return; }
   $('#abas').hidden = !dados.carro || precisaLogin();
   $('#tela').innerHTML = precisaLogin() ? telaLogin() : dados.carro ? telas[aba]() : `${topo('Qual é o seu carro?')}<form data-form="carro" novalidate>${camposCarro()}
-    <p class="nota">Com a quilometragem, o app mostra quando cada manutenção estiver chegando.</p><p class="erro" role="alert"></p><button class="cheio">Começar</button></form>`;
+    <p class="nota">Com a quilometragem, o app mostra quando cada manutenção estiver chegando.</p><p class="erro" role="alert"></p><button class="cheio">Começar</button></form><div id="conta">${secaoDrive()}</div>`;
   document.querySelectorAll('#abas button').forEach(b => b.dataset.aba === aba ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const n = dados.carro ? vencidas(dados) : 0;
   $('#abas i').textContent = n || '';
