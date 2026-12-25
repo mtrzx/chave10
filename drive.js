@@ -8,7 +8,7 @@ const API = 'https://www.googleapis.com/';
 
 // md5 é o conteúdo do Drive na última sincronização; pendente indica mudança local ainda não enviada.
 // dono é a última conta que guardou estes dados; continua lembrado depois de sair.
-let nuvem = { email: null, dono: null, md5: null, pendente: false, em: null, pulou: false };
+let nuvem = { email: null, dono: null, md5: null, pendente: false, em: null };
 try { nuvem = { ...nuvem, ...JSON.parse(localStorage.getItem(CHAVE_DRIVE)) }; } catch (e) { console.error(e); }
 let token = null, validade = 0, estado = '', ocupado = false, repetir = false;
 const temToken = () => token && Date.now() < validade;
@@ -151,7 +151,7 @@ async function conectar(trocar) {
     await obterToken(trocar);
     const { user } = await api('drive/v3/about?fields=user(emailAddress)');
     // Outra conta: esquece o que se sabia do arquivo da conta anterior.
-    guardarNuvem(user.emailAddress === nuvem.email ? { pulou: false } : { email: user.emailAddress, md5: null, pendente: false, em: null, pulou: false });
+    if (user.emailAddress !== nuvem.email) guardarNuvem({ email: user.emailAddress, md5: null, pendente: false, em: null });
   } catch (e) { console.error(e); token = null; ocupado = false; avisar(e.message); return; }
   ocupado = false;
   await sincronizar();
@@ -175,7 +175,7 @@ async function apagarTudo() {
     localStorage.removeItem(CHAVE); localStorage.removeItem(CHAVE_ATIVO); localStorage.removeItem(CHAVE_DRIVE); desligarAvisos();
   } catch (e) { console.error(e); ocupado = false; avisar('Nada foi apagado deste aparelho. ' + e.message); return desenhar(); }
   banco = BANCO_VAZIO; dados = VAZIO; irAoTopo();
-  nuvem = { email: null, dono: null, md5: null, pendente: false, em: null, pulou: false };
+  nuvem = { email: null, dono: null, md5: null, pendente: false, em: null };
   token = null; estado = ''; ocupado = repetir = false; aba = 'inicio'; desenhar();
   if (!comConta || await revogar(t, email)) avisar('Todos os seus dados foram apagados.');
   else confirmarManual();
@@ -183,7 +183,6 @@ async function apagarTudo() {
 
 const acoesDrive = {
   entrar: () => conectar(true),
-  pularLogin() { guardarNuvem({ pulou: true }); desenhar(); },
   sincronizar: () => temToken() ? sincronizar() : conectar(false),
   usarDrive() { confirma.close(); sincronizar('drive'); },
   usarLocal() { confirma.close(); sincronizar('local'); },
@@ -201,12 +200,11 @@ const acoesDrive = {
   },
   sair() {
     if (ocupado) return avisar('Aguarde a sincronização terminar.');
-    confirmar('Sair da conta?', (nuvem.pendente ? 'Há alterações que ainda não foram para o Drive. ' : '') + (dados.carro ? 'Os dados continuam neste aparelho e o arquivo continua no Drive. ' : 'Nada é apagado do Drive. ') + 'O app perde a autorização em todos os aparelhos.', 'Sair', async () => {
+    confirmar('Sair da conta?', (nuvem.pendente ? 'Há alterações que ainda não foram para o Drive. ' : '') + (dados.carro ? 'Para ver seus carros, será preciso entrar de novo. Os dados continuam neste aparelho e o arquivo continua no Drive. ' : 'Nada é apagado do Drive. ') + 'O app perde a autorização em todos os aparelhos.', 'Sair', async () => {
       if (ocupado) return avisar('Aguarde a sincronização terminar.');
       const t = temToken() ? token : null, email = nuvem.email;
       token = null; estado = ''; clearTimeout(espera);
-      // Sem carro cadastrado, volta para a tela de login.
-      guardarNuvem({ email: null, md5: null, pendente: false, em: null, pulou: !!dados.carro }); desenhar();
+      guardarNuvem({ email: null, md5: null, pendente: false, em: null }); desenhar();
       if (await revogar(t, email)) avisar('Você saiu e o acesso foi removido.');
       else confirmarManual();
     });
@@ -215,18 +213,18 @@ const acoesDrive = {
 
 const LOGO_G = '<svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 const botaoGoogle = `<button class="google" data-acao="entrar">${LOGO_G}Fazer login com o Google</button>`;
-const precisaLogin = () => !nuvem.email && !nuvem.pulou;
+// O login é obrigatório. Depois dele, o app abre mesmo sem internet ou com a autorização vencida.
+const precisaLogin = () => !nuvem.email;
 const telaLogin = () => `<div class="login"><p class="marca-app"><img src="icone.svg" alt="" width="64" height="64">Chave 10</p><h1>Suas manutenções no seu Google Drive</h1>
-  <p>Entre com sua conta para guardar os dados no seu Drive e recuperá-los se trocar de celular.</p>${botaoGoogle}
-  <button class="depois" data-acao="pularLogin">Agora não</button>
+  <p>Entre com sua conta Google para usar o app. Os dados ficam no seu Drive, e você os recupera se trocar de celular.</p>${botaoGoogle}
+  ${banco.carros.length ? `<div class="quieto"><p class="nota">Há ${resumo(banco)} neste aparelho${nuvem.dono ? `, da conta ${esc(nuvem.dono)}` : ''}. Entre para ver.</p><button class="depois" data-acao="apagarTudo">Apagar os dados deste aparelho</button></div>` : ''}
   <p class="nota">O app só acessa o arquivo que ele mesmo cria, chamado ${ARQUIVO}. <a href="site/privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p></div>`;
 const situacaoNuvem = () => estado || (!temToken() ? (nuvem.pendente ? 'Alterações não enviadas' : 'Desconectado') : nuvem.pendente ? 'Alterações não enviadas'
   : nuvem.em ? 'Salvo em ' + new Date(nuvem.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Conectado');
-const secaoDrive = () => '<h2>Google Drive</h2>' + (nuvem.email
-  ? `<ul class="grupo"><li class="lin"><div class="corpo"><div>${esc(nuvem.email)}</div><div class="suave">${esc(situacaoNuvem())}</div></div></li>
+const secaoDrive = () => `<h2>Google Drive</h2>
+    <ul class="grupo"><li class="lin"><div class="corpo"><div>${esc(nuvem.email)}</div><div class="suave">${esc(situacaoNuvem())}</div></div></li>
     <li><button class="lin acao" data-acao="sincronizar" ${ocupado ? 'disabled' : ''}>Sincronizar agora</button></li>
-    <li><button class="lin acao" data-acao="entrar" ${ocupado ? 'disabled' : ''}>Trocar de conta</button></li><li><button class="lin per" data-acao="sair">Sair da conta</button></li></ul>`
-  : `${botaoGoogle}<p class="nota">Entre para guardar uma cópia dos dados no seu Drive.</p>`);
+    <li><button class="lin acao" data-acao="entrar" ${ocupado ? 'disabled' : ''}>Trocar de conta</button></li><li><button class="lin per" data-acao="sair">Sair da conta</button></li></ul>`;
 const avisoNuvem = () => nuvem.email && !ocupado && (estado || (nuvem.pendente && !temToken()))
   ? `<button class="lin alerta" data-acao="sincronizar"><div class="corpo"><div>${esc(situacaoNuvem())}</div><div class="suave">Seus dados estão salvos neste aparelho.</div></div><span class="acao">Sincronizar</span></button>` : '';
 
