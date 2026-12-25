@@ -28,6 +28,57 @@ const PLANO = [
   ['velas', 'Velas de ignição', 40000, 0], ['correia', 'Correia dentada', 60000, 48], ['bateria', 'Bateria', 0, 36]
 ].map(([id, nome, km, meses]) => ({ id, nome, km, meses, flexivel: id === 'bateria' }));
 
+const TIPOS = [['combustao', 'Combustão'], ['eletrico', 'Elétrico']];
+const nomeTipo = t => TIPOS.find(([id]) => id === t)?.[1];
+// Sugestões para o plano: id, nome, km, meses, tipo de carro ('' serve para qualquer um), itens do
+// plano inicial que já cobrem a sugestão e se começa como "Não obrigatório".
+const SUGESTOES = [
+  ['oleo-motor', 'Troca de óleo do motor', 10000, 12, 'combustao', ['oleo']],
+  ['filtro-oleo', 'Troca do filtro de óleo', 10000, 12, 'combustao', ['oleo']],
+  ['filtro-ar', 'Troca do filtro de ar', 20000, 12, 'combustao'],
+  ['filtro-comb', 'Troca do filtro de combustível', 20000, 0, 'combustao'],
+  ['velas', 'Troca das velas de ignição', 40000, 0, 'combustao'],
+  ['correia-dentada', 'Verificação da correia dentada', 20000, 12, 'combustao', ['correia']],
+  ['correia-acessorios', 'Verificação da correia de acessórios', 20000, 12, 'combustao'],
+  ['radiador', 'Verificação do radiador', 20000, 12, 'combustao'],
+  ['escapamento', 'Verificação do sistema de escapamento', 20000, 12, 'combustao'],
+  ['cambio', 'Verificação do câmbio', 40000, 24, 'combustao'],
+  ['embreagem', 'Verificação da embreagem', 20000, 12, 'combustao'],
+  ['verif-bateria', 'Verificação da bateria', 0, 12, 'combustao', ['bateria'], true],
+  ['bateria-alta', 'Verificação da bateria de alta tensão', 20000, 12, 'eletrico'],
+  ['verif-bateria-12v', 'Verificação da bateria 12 V', 0, 12, 'eletrico', ['bateria'], true],
+  ['recarga', 'Verificação do sistema de recarga', 0, 12, 'eletrico'],
+  ['cabos', 'Verificação dos cabos e conectores elétricos', 0, 12, 'eletrico'],
+  ['motor-eletrico', 'Verificação do motor elétrico', 20000, 12, 'eletrico'],
+  ['regeneracao', 'Verificação do sistema de regeneração de energia', 20000, 12, 'eletrico'],
+  ['software', 'Atualização de software', 0, 6, 'eletrico', [], true],
+  ['calibragem', 'Calibragem dos pneus', 0, 1, '', [], true],
+  ['alinhamento', 'Alinhamento', 10000, 12, '', ['pneus']],
+  ['balanceamento', 'Balanceamento', 10000, 12, '', ['pneus']],
+  ['rodizio', 'Rodízio dos pneus', 10000, 0, '', ['pneus']],
+  ['freios', 'Verificação dos freios', 10000, 12, ''],
+  ['fluido-freio', 'Troca do fluido de freio', 0, 24, ''],
+  ['suspensao', 'Verificação da suspensão', 20000, 12, ''],
+  ['direcao', 'Verificação da direção', 20000, 12, ''],
+  ['verif-arrefecimento', 'Verificação do sistema de arrefecimento', 20000, 12, '', ['arrefecimento']],
+  ['filtro-cabine', 'Troca do filtro de cabine', 15000, 12, ''],
+  ['ar-condicionado', 'Verificação do ar-condicionado', 0, 12, '', [], true],
+  ['limpadores', 'Verificação dos limpadores e palhetas', 0, 12, ''],
+  ['iluminacao', 'Verificação da iluminação', 0, 6, '']
+].map(([id, nome, km, meses, tipo, cobre = [], flexivel = false]) => ({ tipo, cobre: [id, ...cobre], item: { id, nome, km, meses, flexivel } }));
+const sugestao = id => SUGESTOES.find(s => s.item.id === id).item;
+
+// O elétrico não tem óleo, velas, correia nem filtro de combustível.
+const planoInicial = tipo => tipo !== 'eletrico' ? PLANO : [
+  sugestao('bateria-alta'), sugestao('recarga'), ...PLANO.filter(p => ['pneus', 'filtro-cabine', 'fluido-freio', 'arrefecimento'].includes(p.id)),
+  sugestao('freios'), { ...PLANO.find(p => p.id === 'bateria'), nome: 'Bateria 12 V' }];
+const simples = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// O que serve para o carro e ainda não está no plano, nem com outro nome conhecido.
+function sugestoes(d = dados) {
+  const ids = new Set(d.plano.map(p => p.id)), nomes = new Set(d.plano.map(p => simples(p.nome)));
+  return SUGESTOES.filter(s => (!s.tipo || s.tipo === d.carro.tipo) && !s.cobre.some(id => ids.has(id)) && !nomes.has(simples(s.item.nome)));
+}
+
 // banco tem todos os carros e é o que vai para o Drive. dados é o carro aberto agora,
 // uma escolha só deste aparelho.
 const VAZIO = { carro: null, plano: PLANO, servicos: [] };
@@ -52,7 +103,9 @@ function validar(d) {
   if (d?.versao !== 2 || !Array.isArray(d.carros) || !d.carros.every(carroOk) || new Set(d.carros.map(c => c.id)).size !== d.carros.length) throw new Error('Formato inválido');
   // Planos de antes da opção "Não obrigatório": só a bateria começa com ela ligada.
   const item = p => ({ ...p, flexivel: p.flexivel === undefined ? p.id === 'bateria' : !!p.flexivel });
-  return { versao: 2, carros: d.carros.map(({ id, carro, plano, servicos }) => ({ id, carro, plano: plano.map(item), servicos })) };
+  // Carros de antes da escolha do tipo ficam sem ele até a pessoa informar.
+  const semTipo = ({ tipo, ...c }) => nomeTipo(tipo) ? { ...c, tipo } : c;
+  return { versao: 2, carros: d.carros.map(({ id, carro, plano, servicos }) => ({ id, carro: semTipo(carro), plano: plano.map(item), servicos })) };
 }
 function abrirCarro(id) { dados = banco.carros.find(c => c.id === id) || banco.carros[0] || VAZIO; }
 function gravar(novo, id, doDrive) {
@@ -182,12 +235,12 @@ const telas = {
     return `${cab}<ul class="grupo">${total(`Gasto em ${ano}`, soma(l.filter(s => s.data.startsWith(ano))))}${total('Gasto total', soma(l))}</ul>
       ${[...new Set(l.map(s => s.data.slice(0, 4)))].map(a => `<h2>${a}</h2><ul class="grupo">${l.filter(s => s.data.startsWith(a)).map(linhaServico).join('')}</ul>`).join('')}`;
   },
-  plano: () => `${topo('Plano', 'item', 'Adicionar item ao plano')}<ul class="grupo">${dados.plano.map(p => { const s = situacao(p);
+  plano: () => `${topo('Plano', 'item', 'Adicionar item ao plano')}<div class="grupo antes"><button class="lin" data-acao="sugestoes"><div class="corpo"><div class="acao">Ver sugestões de manutenção</div><div class="suave">${dados.carro.tipo ? plural(sugestoes().length, 'opção', 'opções') + ' para o seu carro' : 'Diga se o carro é a combustão ou elétrico'}</div></div>${SETA}</button></div><ul class="grupo">${dados.plano.map(p => { const s = situacao(p);
     return linha(`data-acao="item" data-id="${esc(p.id)}"`, `<div class="par"><span>${esc(p.nome)}</span><span class="st ${s.cls}">${s.txt}</span></div><div class="suave">${intervalo(p)}${p.flexivel ? '. Não obrigatório' : ''}</div>`); }).join('')}</ul>
-    <p class="nota">Os intervalos iniciais são genéricos. Ajuste conforme o manual do seu carro.</p>`,
+    <p class="nota">Os intervalos iniciais são genéricos. Ajuste conforme o manual do seu carro. No botão +, você cria qualquer outro item.</p>`,
   carro() {
     const c = dados.carro, l = (r, v) => `<li class="lin"><div class="corpo par"><span>${r}</span></div><span class="valor">${v}</span></li>`;
-    return `${topo('Carro')}<ul class="grupo">${l('Modelo', esc(c.nome))}${l('Placa', esc(c.placa) || 'Não informada')}${l('Quilometragem', fkm(c.km))}
+    return `${topo('Carro')}<ul class="grupo">${l('Modelo', esc(c.nome))}${l('Tipo', nomeTipo(c.tipo) || 'Não informado')}${l('Placa', esc(c.placa) || 'Não informada')}${l('Quilometragem', fkm(c.km))}
       <li><button class="lin acao" data-acao="carro">Editar carro</button></li>
       <li><button class="lin acao" data-acao="novoCarro">Adicionar outro carro</button></li><li><button class="lin per" data-acao="excluirCarro">Excluir este carro</button></li></ul>
       ${secaoAvisos()}${secaoDrive()}<h2>Backup em arquivo</h2><ul class="grupo"><li><button class="lin acao" data-acao="exportar">Exportar dados</button></li><li><button class="lin acao" data-acao="importar">Importar dados</button></li></ul>
@@ -196,7 +249,8 @@ const telas = {
   }
 };
 const campo = (id, rot, attrs) => `<div class="campo"><label for="${id}">${rot}</label><input id="${id}" name="${id}" autocomplete="off" ${attrs}></div>`;
-const camposCarro = c => `<div class="grupo">${campo('nome', 'Modelo', `required maxlength="40" value="${esc(c?.nome)}" placeholder="Onix 1.0 2019"`)}${campo('placa', 'Placa', `maxlength="8" autocapitalize="characters" value="${esc(c?.placa)}" placeholder="Opcional"`)}${campo('km', 'Km atual', `required inputmode="numeric" value="${esc(c?.km)}" placeholder="0"`)}</div>`;
+const camposCarro = c => `<div class="grupo">${campo('nome', 'Modelo', `required maxlength="40" value="${esc(c?.nome)}" placeholder="Onix 1.0 2019"`)}${campo('placa', 'Placa', `maxlength="8" autocapitalize="characters" value="${esc(c?.placa)}" placeholder="Opcional"`)}${campo('km', 'Km atual', `required inputmode="numeric" value="${esc(c?.km)}" placeholder="0"`)}</div>
+  <h2 id="rot-tipo">Tipo do carro</h2><div class="grupo" role="radiogroup" aria-labelledby="rot-tipo">${TIPOS.map(([id, n]) => `<label class="lin"><input class="marca" type="radio" name="tipo" value="${id}" ${c?.tipo === id ? 'checked' : ''}><span class="corpo">${n}</span>${CHECK}</label>`).join('')}</div>`;
 
 function desenhar() {
   // Não redesenha o cadastro inicial enquanto a pessoa digita.
@@ -214,8 +268,8 @@ function desenhar() {
 // A folha entra no histórico para o botão Voltar do Android fechá-la.
 const folha = $('#folha'), confirma = $('#confirma');
 let sujo = false, forcado = false, aoConfirmar;
-function abrir(tit, form, attrs, html, curta) {
-  mostrar(`<form data-form="${form}" novalidate ${attrs}><div class="cab"><div><button type="button" data-acao="cancelar">Cancelar</button><h2>${tit}</h2><button>Salvar</button></div><p class="erro" role="alert"></p></div><div class="conteudo">${html}</div></form>`, curta);
+function abrir(tit, form, attrs, html, curta, botao = 'Salvar') {
+  mostrar(`<form data-form="${form}" novalidate ${attrs}><div class="cab"><div><button type="button" data-acao="cancelar">Cancelar</button><h2>${tit}</h2><button>${botao}</button></div><p class="erro" role="alert"></p></div><div class="conteudo">${html}</div></form>`, curta);
 }
 function mostrar(html, curta) {
   folha.className = curta ? 'curta' : ''; folha.style.transform = ''; folha.innerHTML = html; sujo = false;
@@ -254,7 +308,7 @@ const acoes = {
   confirmar() { confirma.close(); aoConfirmar(); },
   desistir: () => confirma.close(),
   km: () => abrir('Quilometragem', 'km', '', `<div class="grupo">${campo('km', 'Km no painel', `required autofocus inputmode="numeric" value="${dados.carro.km}"`)}</div>`, true),
-  carro: () => abrir('Editar carro', 'carro', '', camposCarro(dados.carro), true),
+  carro: () => abrir('Editar carro', 'carro', '', camposCarro(dados.carro) + '<p class="nota">Mudar o tipo troca as sugestões, mas não mexe nos itens que já estão no plano.</p>', true),
   carros: () => mostrar(`<div class="cab"><div><button data-acao="cancelar">Fechar</button><h2>Meus carros</h2><span></span></div></div><div class="conteudo">
     <ul class="grupo">${banco.carros.map(c => { const n = vencidas(c), aberto = c.id === dados.id;
       return `<li><button class="lin" data-acao="usarCarro" data-id="${esc(c.id)}" ${aberto ? 'aria-current="true"' : ''}><div class="corpo"><div>${esc(c.carro.nome)}</div>
@@ -264,7 +318,7 @@ const acoes = {
     try { localStorage.setItem(CHAVE_ATIVO, id); } catch (e) { console.error(e); }
     abrirCarro(id); irAoTopo(); desenhar(); fechar();
   },
-  novoCarro: () => abrir('Novo carro', 'carro', 'data-novo="1"', camposCarro() + '<p class="nota">Ele começa com o plano de manutenção padrão, que você pode ajustar.</p>', true),
+  novoCarro: () => abrir('Novo carro', 'carro', 'data-novo="1"', camposCarro() + '<p class="nota">Ele começa com um plano de manutenção para o tipo escolhido, que você pode ajustar.</p>', true),
   excluirCarro() {
     const { id, carro } = dados;
     confirmar(`Excluir ${esc(carro.nome)}?`, 'O histórico e o plano deste carro também serão apagados. Não é possível desfazer.', 'Excluir', () => {
@@ -278,6 +332,17 @@ const acoes = {
       <h2 id="feito">O que foi feito</h2><div class="grupo" role="group" aria-labelledby="feito">${dados.plano.map(p => `<label class="lin"><input class="marca" type="checkbox" name="itens" value="${esc(p.id)}" ${s.itens.includes(p.id) ? 'checked' : ''}><span class="corpo">${esc(p.nome)}</span>${CHECK}</label>`).join('')}${campo('outro', 'Outro', `maxlength="80" value="${esc(s.outro)}" placeholder="Descreva o serviço"`)}</div>
       <h2>Observações</h2><div class="grupo"><textarea name="obs" maxlength="500" aria-label="Observações" placeholder="Peças, marcas, garantia">${esc(s.obs)}</textarea></div>${excluir(id, 'Excluir serviço')}`);
   },
+  sugestoes() {
+    if (!dados.carro.tipo) return mostrar(`<div class="cab"><div><button data-acao="cancelar">Cancelar</button><h2>Tipo do carro</h2><span></span></div></div><div class="conteudo">
+      <p class="guia">Para sugerir as manutenções certas, diga como é o ${esc(dados.carro.nome)}:</p>
+      <ul class="grupo">${TIPOS.map(([id, n]) => `<li><button class="lin acao" data-acao="definirTipo" data-tipo="${id}">${n}</button></li>`).join('')}</ul></div>`, true);
+    const l = sugestoes(), grupo = (tit, x) => x.length ? `<h2>${tit}</h2><div class="grupo" role="group" aria-label="${tit}">${x.map(({ item: p }) => `<label class="lin"><input class="marca" type="checkbox" name="sug" value="${p.id}"><span class="corpo"><span>${p.nome}</span><span class="suave bloco">${intervalo(p)}${p.flexivel ? '. Não obrigatório' : ''}</span></span>${CHECK}</label>`).join('')}</div>` : '';
+    const html = `${l.length ? '<p class="guia">Marque o que quer acompanhar. O que já está no seu plano não aparece aqui.</p>' : '<p class="guia">Todas as sugestões para este carro já estão no seu plano.</p>'}
+      ${grupo(dados.carro.tipo === 'eletrico' ? 'Carro elétrico' : 'Carro a combustão', l.filter(s => s.tipo))}${grupo('Qualquer carro', l.filter(s => !s.tipo))}
+      <p class="nota">Os intervalos são genéricos. Depois de adicionar, toque no item para ajustar conforme o manual.${dados.carro.tipo === 'eletrico' ? ' Serviços na parte de alta tensão são só para oficina especializada.' : ''} Para criar um item seu, use o botão + do Plano.</p>`;
+    abrir('Sugestões', 'sugestoes', '', html, false, 'Adicionar');
+  },
+  definirTipo({ tipo }) { if (salvar({ ...dados, carro: { ...dados.carro, tipo } })) acoes.sugestoes(); },
   item({ id }) {
     const p = dados.plano.find(x => x.id === id) || {};
     abrir(id ? 'Editar item' : 'Novo item', 'item', `data-id="${esc(id)}"`, `<div class="grupo">${campo('nome', 'Nome', `required maxlength="60" value="${esc(p.nome)}" placeholder="Palhetas"`)}</div>
@@ -319,7 +384,8 @@ const formularios = {
     const km = inteiro(v.km), novo = !dados.carro || !!f.dataset.novo;
     if (!v.nome) return 'Informe o modelo.';
     if (isNaN(km)) return 'Informe a quilometragem só com números.';
-    if (salvar({ ...(novo ? VAZIO : dados), carro: { ...(novo ? {} : dados.carro), nome: v.nome, placa: v.placa.toUpperCase().replace(/[^A-Z0-9]/g, ''), ...(novo || km !== dados.carro.km ? lerPainel(novo ? {} : dados.carro, km, hoje()) : {}) } }) && folha.open) {
+    if (!nomeTipo(v.tipo)) return 'Escolha se o carro é a combustão ou elétrico.';
+    if (salvar({ ...(novo ? { ...VAZIO, plano: planoInicial(v.tipo) } : dados), carro: { ...(novo ? {} : dados.carro), nome: v.nome, tipo: v.tipo, placa: v.placa.toUpperCase().replace(/[^A-Z0-9]/g, ''), ...(novo || km !== dados.carro.km ? lerPainel(novo ? {} : dados.carro, km, hoje()) : {}) } }) && folha.open) {
       fechar(); if (novo) { irAoTopo(); aba = 'inicio'; desenhar(); avisar('Carro adicionado'); }
     }
   },
@@ -336,6 +402,11 @@ const formularios = {
     const s = { id: f.dataset.id || novoId(), itens, outro: v.outro, data: v.data, km, valor, oficina: v.oficina, obs: v.obs };
     const carro = km > dados.carro.km ? { ...dados.carro, ...lerPainel(dados.carro, km, v.data) } : dados.carro;
     if (salvar({ ...dados, carro, servicos: [...dados.servicos.filter(x => x.id !== s.id), s] })) { fechar(); avisar('Serviço salvo'); }
+  },
+  sugestoes(_, f) {
+    const novos = [...f.querySelectorAll('[name=sug]:checked')].map(i => ({ ...sugestao(i.value) }));
+    if (!novos.length) return 'Marque pelo menos uma sugestão.';
+    if (salvar({ ...dados, plano: [...dados.plano, ...novos] })) { fechar(); avisar(plural(novos.length, 'item adicionado', 'itens adicionados')); }
   },
   item(v, f) {
     const km = v.km ? inteiro(v.km) : 0, meses = v.meses ? inteiro(v.meses) : 0, id = f.dataset.id;

@@ -47,18 +47,32 @@ const acoesNativas = {
     try {
       if (!await nativo('permitirAvisos')) return avisar('Permita as notificações do Chave 10 nas configurações do celular.');
       localStorage.setItem(CHAVE_AVISOS, '1');
-      enviarAvisos(); desenhar(); avisar('Avisos ligados');
+      enviarAvisos(); desenhar(); await acoesNativas.guiaAvisos();
     } catch (e) { console.error(e); avisar(e.message); }
   },
   async testarAviso() {
     try {
       if (!await nativo('permitirAvisos')) return avisar('Permita as notificações do Chave 10 nas configurações do celular.');
-      await nativo('testarAviso'); avisar('Feche o app: o aviso chega em alguns segundos.');
+      await nativo('testarAviso'); if (folha.open) fechar(); avisar('Teste marcado. Feche o app agora e espere alguns segundos.');
     } catch (e) { console.error(e); avisar(e.message); }
+  },
+  // Várias marcas impedem apps fechados de trabalhar, e só a pessoa pode liberar.
+  async guiaAvisos() {
+    const marca = await nativo('marca').catch(() => ''), xiaomi = /xiaomi|redmi|poco/i.test(marca);
+    const passos = ['Toque em <strong>Abrir configurações do celular</strong>, logo abaixo.',
+      ...(xiaomi ? ['Ligue <strong>Início automático</strong>. Sem isso, o celular pode impedir o aviso.'] : []),
+      `Em <strong>${xiaomi ? 'Economia de bateria' : 'Bateria'}</strong>, escolha <strong>Sem restrições</strong>.`,
+      'Volte aqui e toque em <strong>Testar aviso</strong>. Depois feche o app e espere alguns segundos.'];
+    mostrar(`<div class="cab"><div><span></span><h2>Receber os avisos</h2><button type="button" data-acao="cancelar">Pronto</button></div></div>
+      <div class="conteudo"><p class="guia">Os avisos estão ligados. Para chegarem mesmo com o app fechado, falta liberar o Chave 10 no celular:</p>
+      <ol class="guia">${passos.map(p => `<li>${p}</li>`).join('')}</ol>
+      <ul class="grupo"><li><button class="lin acao" data-acao="ajustesDoApp">Abrir configurações do celular</button></li><li><button class="lin acao" data-acao="testarAviso">Testar aviso</button></li></ul>
+      <p class="nota">Teste uma vez só. Se você repetir em seguida, o Android pode segurar o aviso por até 1 hora.</p>
+      <p class="nota">Os nomes podem mudar conforme o celular. O aviso diário chega entre 9h e 10h, só quando há algo para fazer.</p></div>`);
   },
   ajustesDoApp: () => nativo('ajustesDoApp').catch(e => { console.error(e); avisar(e.message); })
 };
 const secaoAvisos = () => !ANDROID ? '' : `<h2>Avisos no celular</h2><ul class="grupo"><li><button class="lin" data-acao="avisos" role="switch" aria-checked="${avisosAtivos()}">
-  <span class="corpo">Avisar sobre manutenções</span><span class="chave"></span></button></li>${avisosAtivos() ? `<li><button class="lin acao" data-acao="testarAviso">Testar aviso</button></li>
-  <li><button class="lin acao" data-acao="ajustesDoApp">Abrir configurações do celular</button></li>` : ''}</ul>
-  <p class="nota">Avisa 7 dias antes da data, 15 dias antes de chegar ao limite de km no seu ritmo, quando vence e quando faz 30 dias que a quilometragem não é atualizada.${avisosAtivos() ? ' Se o teste não chegar com o app fechado, permita nas configurações o início automático e a bateria sem restrições.' : ''}</p>`;
+  <span class="corpo">Avisar sobre manutenções</span><span class="chave"></span></button></li>${avisosAtivos() ? `<li><button class="lin acao" data-acao="guiaAvisos">O aviso não chega? Veja o que liberar</button></li>
+  <li><button class="lin acao" data-acao="testarAviso">Testar aviso</button></li>` : ''}</ul>
+  <p class="nota">Avisa 7 dias antes da data, 15 dias antes de chegar ao limite de km no seu ritmo, quando vence e quando faz 30 dias que a quilometragem não é atualizada.</p>`;

@@ -115,3 +115,5 @@ a{color:var(--azul)}a.lin{text-decoration:none}
 [aria-checked=true] .chave{background:var(--azul)}
 [aria-checked=true] .chave::after{left:23px}
 .ritmo{font-size:.9375rem;line-height:1.35;margin-top:4px}.ritmo.ok{color:var(--texto)}
+.guia{line-height:1.45;margin:4px 0 12px}ol.guia{padding-left:24px;margin-bottom:20px}ol.guia li{margin-bottom:10px;padding-left:4px}
+.antes{margin-bottom:16px}.bloco{display:block}
