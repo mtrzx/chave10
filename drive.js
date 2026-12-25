@@ -201,11 +201,12 @@ const acoesDrive = {
   },
   sair() {
     if (ocupado) return avisar('Aguarde a sincronização terminar.');
-    confirmar('Sair da conta?', (nuvem.pendente ? 'Há alterações que ainda não foram para o Drive. ' : '') + 'Os dados continuam neste aparelho e o arquivo continua no Drive. O app perde a autorização em todos os aparelhos.', 'Sair', async () => {
+    confirmar('Sair da conta?', (nuvem.pendente ? 'Há alterações que ainda não foram para o Drive. ' : '') + (dados.carro ? 'Os dados continuam neste aparelho e o arquivo continua no Drive. ' : 'Nada é apagado do Drive. ') + 'O app perde a autorização em todos os aparelhos.', 'Sair', async () => {
       if (ocupado) return avisar('Aguarde a sincronização terminar.');
       const t = temToken() ? token : null, email = nuvem.email;
       token = null; estado = ''; clearTimeout(espera);
-      guardarNuvem({ email: null, md5: null, pendente: false, em: null, pulou: true }); desenhar();
+      // Sem carro cadastrado, volta para a tela de login.
+      guardarNuvem({ email: null, md5: null, pendente: false, em: null, pulou: !!dados.carro }); desenhar();
       if (await revogar(t, email)) avisar('Você saiu e o acesso foi removido.');
       else confirmarManual();
     });
